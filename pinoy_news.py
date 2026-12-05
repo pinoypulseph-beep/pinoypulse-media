@@ -63,6 +63,23 @@ DEFAULT_CONFIG = {
     "github": {"token": "", "repo": "", "branch": "main"},
     "hashtags": ["#PHNews", "#BalitangPinoy"],
     "skip_keywords": ["horoscope", "sponsored", "advertorial", "paid content"],
+    # Opinion, sponsored, video and non-PH sections, matched in the article's web address,
+    # the feed's section tags, or the start of the headline.
+    "skip_url_parts": [
+        "/opinion", "/column", "/editorial", "/commentary", "/blog", "/video/", "/podcast",
+        "/spotlight", "/sponsored", "/brandedcontent", "/branded-content", "/advertorial",
+        "/superbalita", "/horoscope",
+    ],
+    "skip_categories": [
+        "opinion", "editorial", "editorials", "column", "columns", "columnists", "commentary",
+        "spotlight", "sponsored", "brand news", "video", "podcast", "world", "reuters",
+    ],
+    "skip_title_patterns": [
+        r"^\s*\[?(opinion|analysis|editorial|commentary|column)\b",
+        r"^\s*editoryal\b",
+        r"^\s*rappler talk\b",
+        r"^\s*(watch|listen|live)\s*[:|]",
+    ],
     "feeds": [
         {"name": "Inquirer", "url": "https://newsinfo.inquirer.net/feed"},
         {"name": "Rappler", "url": "https://www.rappler.com/feed/"},
@@ -227,6 +244,10 @@ def parse_feed(data, source):
                     fields["excerpt"] = child.text
             elif name in ("pubdate", "published", "updated", "date"):
                 fields.setdefault("date", child.text)
+            elif name in ("category", "subject"):
+                tag = (child.text or child.get("term") or "").strip()
+                if tag:
+                    fields.setdefault("categories", []).append(tag)
         title = clean_text(fields.get("title"))
         link = fields.get("link")
         published = parse_date(fields.get("date"))
@@ -248,6 +269,7 @@ def parse_feed(data, source):
                 "link": link,
                 "excerpt": clean_text(fields.get("excerpt"))[:800],
                 "published": published,
+                "categories": [c.lower() for c in fields.get("categories", [])],
             }
         )
     return items
@@ -297,6 +319,9 @@ def pick_stories(cfg, state, items, count):
         if datetime.fromisoformat(p["time"]) >= recent_cutoff
     ]
     skip = [k.lower() for k in cfg["skip_keywords"]]
+    skip_parts = [p.lower() for p in cfg.get("skip_url_parts", [])]
+    skip_cats = {c.lower() for c in cfg.get("skip_categories", [])}
+    skip_titles = [re.compile(p, re.I) for p in cfg.get("skip_title_patterns", [])]
 
     fresh = []
     seen_urls = set()
@@ -308,6 +333,12 @@ def pick_stories(cfg, state, items, count):
             continue
         text = (item["title"] + " " + item["excerpt"]).lower()
         if any(k in text for k in skip):
+            continue
+        if any(p in url.lower() for p in skip_parts):
+            continue
+        if skip_cats.intersection(item.get("categories", [])):
+            continue
+        if any(rx.search(item["title"]) for rx in skip_titles):
             continue
         words = title_words(item["title"])
         if any(similarity(words, pw) >= 0.45 for pw in posted_titles):
