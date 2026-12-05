@@ -565,12 +565,49 @@ def cmd_run(args):
     return 0
 
 
+def page_access():
+    """Page id + token from the environment (cloud) or config.json (this PC)."""
+    import os
+
+    page_id, token = os.environ.get("FB_PAGE_ID", ""), os.environ.get("FB_PAGE_TOKEN", "")
+    if not (page_id and token):
+        fb = load_json(CONFIG_PATH, {}).get("facebook", {})
+        page_id, token = fb.get("page_id", ""), fb.get("page_access_token", "")
+    return page_id, token
+
+
+def facebook_posted(version="v27.0"):
+    """Article links already in the Page's recent and scheduled posts, so a fresh
+    machine (e.g. a cloud run) knows what was posted without any saved files."""
+    page_id, token = page_access()
+    if not (page_id and token):
+        raise SystemExit("No Facebook Page access (FB_PAGE_ID / FB_PAGE_TOKEN).")
+    urls = set()
+    for edge, field in (("posts", "message"), ("scheduled_posts", "message"), ("videos", "description")):
+        query = urllib.parse.urlencode({"fields": field, "limit": 100, "access_token": token})
+        try:
+            data = json.loads(http_get(f"https://graph.facebook.com/{version}/{page_id}/{edge}?{query}"))
+        except urllib.error.HTTPError as e:
+            print(f"(couldn't read {edge}: {graph_error(e)})", file=sys.stderr)
+            continue
+        for post in data.get("data", []):
+            for link in re.findall(r"https?://\S+", post.get(field, "") or ""):
+                urls.add(normalize_url(link.rstrip(").,")))
+    return urls
+
+
 def cmd_pick(args):
     """Print the top fresh stories as JSON, for posting through another tool (e.g. Windsor.ai)."""
     cfg = load_config()
     if args.max_age_hours:
         cfg["max_age_hours"] = args.max_age_hours
     state = load_state()
+    if getattr(args, "facebook_dedupe", False):
+        now_iso = datetime.now(timezone.utc).isoformat()
+        known = {p["url"] for p in state["posted"]}
+        for url in facebook_posted():
+            if url not in known:
+                state["posted"].append({"url": url, "title": "", "source": "", "time": now_iso})
     stories = pick_stories(cfg, state, fetch_all(cfg), args.count)
     out = [
         {
@@ -728,6 +765,8 @@ def main():
     pick = sub.add_parser("pick", help="print the top fresh stories as JSON (posts nothing)")
     pick.add_argument("--count", type=int, default=10)
     pick.add_argument("--max-age-hours", type=int, default=0, help="override max_age_hours")
+    pick.add_argument("--facebook-dedupe", action="store_true",
+                      help="also skip stories whose link is already in the Page's posts")
     mark = sub.add_parser("mark-posted", help="record stories posted elsewhere (JSON file)")
     mark.add_argument("file")
     args = parser.parse_args()
