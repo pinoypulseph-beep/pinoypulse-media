@@ -49,6 +49,14 @@ def first_font(*candidates):
 
 NOTO = "/usr/share/fonts/truetype/noto"
 DEJAVU = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+try:  # matplotlib ships DejaVu fonts: a fallback for bare cloud machines (pip install matplotlib)
+    import matplotlib
+
+    _mpl = Path(matplotlib.get_data_path()) / "fonts" / "ttf" / "DejaVuSans-Bold.ttf"
+    if _mpl.exists() and not Path(DEJAVU).exists():
+        DEJAVU = str(_mpl)
+except ImportError:
+    pass
 BLACK = first_font("C:/Windows/Fonts/seguibl.ttf", f"{NOTO}/NotoSans-Black.ttf", f"{NOTO}/NotoSans-ExtraBold.ttf", DEJAVU)
 BOLD = first_font("C:/Windows/Fonts/segoeuib.ttf", f"{NOTO}/NotoSans-Bold.ttf", DEJAVU)
 SEMI = first_font("C:/Windows/Fonts/seguisb.ttf", f"{NOTO}/NotoSans-SemiBold.ttf", f"{NOTO}/NotoSans-Medium.ttf", DEJAVU)
@@ -202,32 +210,176 @@ def tag(draw, x, y, text, size=30, fill=RED, color=WHITE):
     draw.text((x + pad_x, y + pad_y - 4), text, font=fnt, fill=color)
 
 
+# --------------------------------------------------------------------------- photos and icons
+
+def load_photo(item):
+    """The story's free-license photo (item["photo"] = {"file", "credit"}), or None."""
+    info = item.get("photo") or {}
+    path = info.get("file")
+    if not path:
+        return None, ""
+    p = Path(path) if Path(path).is_absolute() else HERE / path
+    if not p.exists():
+        return None, ""
+    return Image.open(p).convert("RGB"), info.get("credit", "")
+
+
+def cover(img, w, h, anchor_y=0.2):
+    """Scale and crop to fill w x h. anchor_y keeps the upper part (faces) in frame."""
+    scale = max(w / img.width, h / img.height)
+    big = img.resize((max(w, round(img.width * scale)), max(h, round(img.height * scale))), Image.LANCZOS)
+    x = (big.width - w) // 2
+    y = int((big.height - h) * anchor_y)
+    return big.crop((x, y, x + w, y + h))
+
+
+def vertical_fade(w, h, stops):
+    """RGBA overlay; stops = [(y, (r, g, b, a)), ...] interpolated top to bottom."""
+    layer = Image.new("RGBA", (w, h))
+    d = ImageDraw.Draw(layer)
+    for y in range(h):
+        for (y0, c0), (y1, c1) in zip(stops, stops[1:]):
+            if y0 <= y <= y1:
+                t = (y - y0) / max(y1 - y0, 1)
+                d.line([(0, y), (w, y)], fill=tuple(int(c0[i] + (c1[i] - c0[i]) * t) for i in range(4)))
+                break
+    return layer
+
+
+def photo_credit(draw, text, xy, size=22, anchor="la"):
+    fnt = font(SEMI, size)
+    x, y = xy
+    draw.text((x + 2, y + 2), text, font=fnt, fill=(0, 0, 0, 160), anchor=anchor)
+    draw.text((x, y), text, font=fnt, fill=(255, 255, 255, 220), anchor=anchor)
+
+
+ICON_KINDS = ("ship", "crown", "gavel", "storm", "police", "government", "road",
+              "health", "money", "school", "sports", "alert", "news")
+
+
+def draw_icon(d, kind, cx, cy, r, fg=None, bg=YELLOW):
+    """A round badge with a simple drawn icon. All shapes are drawn here, so they're ours."""
+    fg = fg or NAVY_TOP
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=bg)
+    s = r * 0.55
+    w = max(4, int(r * 0.09))
+    if kind == "ship":
+        d.polygon([(cx - s, cy + 0.05 * s), (cx + s, cy + 0.05 * s), (cx + 0.7 * s, cy + 0.5 * s), (cx - 0.7 * s, cy + 0.5 * s)], fill=fg)
+        d.rectangle((cx - 0.45 * s, cy - 0.4 * s, cx + 0.25 * s, cy + 0.05 * s), fill=fg)
+        d.line([(cx - 0.1 * s, cy - 0.4 * s), (cx - 0.1 * s, cy - 0.85 * s)], fill=fg, width=w)
+        for k in (-1, 1):
+            d.arc((cx - s + k * 0.35 * s, cy + 0.55 * s, cx + k * 0.35 * s, cy + 0.95 * s), 0, 180, fill=fg, width=w)
+    elif kind == "crown":
+        d.polygon([(cx - s, cy + 0.5 * s), (cx - s, cy - 0.3 * s), (cx - 0.5 * s, cy + 0.1 * s), (cx, cy - 0.6 * s),
+                   (cx + 0.5 * s, cy + 0.1 * s), (cx + s, cy - 0.3 * s), (cx + s, cy + 0.5 * s)], fill=fg)
+        for px, py in ((cx - s, cy - 0.3 * s), (cx, cy - 0.6 * s), (cx + s, cy - 0.3 * s)):
+            d.ellipse((px - 0.13 * s, py - 0.13 * s, px + 0.13 * s, py + 0.13 * s), fill=fg)
+    elif kind == "gavel":
+        head = [(cx - 0.95 * s, cy - 0.35 * s), (cx - 0.35 * s, cy - 0.95 * s), (cx + 0.05 * s, cy - 0.55 * s), (cx - 0.55 * s, cy + 0.05 * s)]
+        d.polygon(head, fill=fg)
+        d.line([(cx - 0.25 * s, cy - 0.25 * s), (cx + 0.75 * s, cy + 0.75 * s)], fill=fg, width=int(w * 1.6))
+        d.rectangle((cx - 0.9 * s, cy + 0.65 * s, cx + 0.1 * s, cy + 0.85 * s), fill=fg)
+    elif kind == "storm":
+        for i, rad in enumerate((0.95, 0.68, 0.42)):
+            d.arc((cx - rad * s, cy - rad * s, cx + rad * s, cy + rad * s), 30 + i * 40, 300 + i * 40, fill=fg, width=w)
+        d.ellipse((cx - 0.14 * s, cy - 0.14 * s, cx + 0.14 * s, cy + 0.14 * s), fill=fg)
+    elif kind == "police":
+        d.polygon([(cx, cy - 0.95 * s), (cx + 0.8 * s, cy - 0.6 * s), (cx + 0.65 * s, cy + 0.4 * s), (cx, cy + 0.95 * s),
+                   (cx - 0.65 * s, cy + 0.4 * s), (cx - 0.8 * s, cy - 0.6 * s)], fill=fg)
+        star = [(cx + 0.38 * s * math.cos(math.radians(-90 + 36 * k)) * (1 if k % 2 == 0 else 0.45),
+                 cy + 0.38 * s * math.sin(math.radians(-90 + 36 * k)) * (1 if k % 2 == 0 else 0.45)) for k in range(10)]
+        d.polygon(star, fill=bg)
+    elif kind == "government":
+        d.polygon([(cx - s, cy - 0.35 * s), (cx, cy - 0.9 * s), (cx + s, cy - 0.35 * s)], fill=fg)
+        for k in range(4):
+            x = cx - 0.75 * s + k * 0.5 * s
+            d.rectangle((x - 0.1 * s, cy - 0.25 * s, x + 0.1 * s, cy + 0.55 * s), fill=fg)
+        d.rectangle((cx - s, cy + 0.6 * s, cx + s, cy + 0.8 * s), fill=fg)
+    elif kind == "road":
+        d.polygon([(cx - 0.3 * s, cy - 0.9 * s), (cx + 0.3 * s, cy - 0.9 * s), (cx + 0.95 * s, cy + 0.9 * s), (cx - 0.95 * s, cy + 0.9 * s)], fill=fg)
+        for y0 in (-0.7, -0.2, 0.35):
+            d.rectangle((cx - 0.05 * s, cy + y0 * s, cx + 0.05 * s, cy + (y0 + 0.28) * s), fill=bg)
+    elif kind == "health":
+        d.rectangle((cx - 0.25 * s, cy - 0.8 * s, cx + 0.25 * s, cy + 0.8 * s), fill=fg)
+        d.rectangle((cx - 0.8 * s, cy - 0.25 * s, cx + 0.8 * s, cy + 0.25 * s), fill=fg)
+    elif kind == "money":
+        f = font(BLACK, int(1.7 * s))
+        d.text((cx, cy), "₱", font=f, fill=fg, anchor="mm")
+    elif kind == "school":
+        d.polygon([(cx, cy - 0.3 * s), (cx - s, cy - 0.65 * s), (cx - s, cy + 0.6 * s), (cx, cy + 0.95 * s)], fill=fg)
+        d.polygon([(cx + 0.08 * s, cy - 0.3 * s), (cx + s, cy - 0.65 * s), (cx + s, cy + 0.6 * s), (cx + 0.08 * s, cy + 0.95 * s)], fill=fg)
+    elif kind == "sports":
+        d.pieslice((cx - 0.7 * s, cy - 1.2 * s, cx + 0.7 * s, cy + 0.3 * s), 0, 180, fill=fg)
+        d.rectangle((cx - 0.7 * s, cy - 0.85 * s, cx + 0.7 * s, cy - 0.45 * s), fill=fg)
+        d.rectangle((cx - 0.1 * s, cy + 0.25 * s, cx + 0.1 * s, cy + 0.6 * s), fill=fg)
+        d.rectangle((cx - 0.5 * s, cy + 0.6 * s, cx + 0.5 * s, cy + 0.85 * s), fill=fg)
+    elif kind == "alert":
+        d.polygon([(cx, cy - 0.95 * s), (cx + s, cy + 0.8 * s), (cx - s, cy + 0.8 * s)], fill=fg)
+        d.rectangle((cx - 0.09 * s, cy - 0.35 * s, cx + 0.09 * s, cy + 0.3 * s), fill=bg)
+        d.ellipse((cx - 0.1 * s, cy + 0.45 * s, cx + 0.1 * s, cy + 0.65 * s), fill=bg)
+    else:  # news
+        d.rounded_rectangle((cx - 0.85 * s, cy - 0.75 * s, cx + 0.85 * s, cy + 0.75 * s), radius=int(0.12 * s), fill=fg)
+        d.rectangle((cx - 0.6 * s, cy - 0.5 * s, cx - 0.05 * s, cy + 0.05 * s), fill=bg)
+        for y0 in (-0.45, -0.2, 0.25, 0.48):
+            x0 = cx + 0.08 * s if y0 < 0.1 else cx - 0.6 * s
+            d.rectangle((x0, cy + y0 * s, cx + 0.6 * s, cy + (y0 + 0.1) * s), fill=bg)
+
+
 # --------------------------------------------------------------------------- photo card
 
 def make_photo(item, date_label, out_path):
     W, H = 1080, 1350
     M = 80
     img = gradient(W, H)
-    d = ImageDraw.Draw(img)
+    photo, credit = load_photo(item)
+
+    if photo:
+        PH = 660  # photo band at the top
+        img.paste(cover(photo, W, PH, 0.15), (0, 0))
+        fade = vertical_fade(W, PH, [(0, (0, 0, 0, 150)), (230, (0, 0, 0, 0)), (420, NAVY_TOP + (0,)),
+                                     (PH, NAVY_TOP + (255,))])
+        img.paste(fade, (0, 0), fade)
+    d = ImageDraw.Draw(img, "RGBA")
 
     logo(d, M, 70, 38)
     date_fnt = font(SEMI, 30)
-    d.text((W - M - date_fnt.getlength(date_label.upper()), 78), date_label.upper(), font=date_fnt, fill=MUTED)
+    d.text((W - M - date_fnt.getlength(date_label.upper()), 78), date_label.upper(), font=date_fnt,
+           fill=WHITE if photo else MUTED)
 
-    tag(d, M, 175, "BALITA")
+    if photo:
+        if credit:
+            photo_credit(d, credit, (W - M, 632), 22, anchor="rs")
+        tag(d, M, 672, "BALITA")
+        head_fnt, head_lines = fit_text(plain(item["card_headline"]), BLACK, W - 2 * M, 3, 78, 52,
+                                        max_height=280, spacing=1.06)
+        y = draw_lines(d, (M, 738), head_lines, head_fnt, WHITE, 1.06)
+        y += 18
+        d.rectangle((M, y, M + 120, y + 8), fill=YELLOW)
+        y += 34
+        # Show the summary only if all of it fits; never cut a sentence off.
+        summary = plain(item["card_summary"])
+        for size in range(38, 28, -2):
+            sum_fnt = font(SEMI, size)
+            sum_lines = wrap(summary, sum_fnt, W - 2 * M)
+            if y + len(sum_lines) * line_height(sum_fnt, 1.2) <= 1172:
+                draw_lines(d, (M, y), sum_lines, sum_fnt, SOFT, 1.2)
+                break
+        pulse_y = 1228
+    else:
+        tag(d, M, 175, "BALITA")
+        if item.get("icon"):
+            draw_icon(d, item["icon"], W - M - 72, 200, 72)
+        head_fnt, head_lines = fit_text(plain(item["card_headline"]), BLACK, W - 2 * M, 6, 96, 60)
+        y = draw_lines(d, (M, 265), head_lines, head_fnt, WHITE, 1.08)
+        y += 26
+        d.rectangle((M, y, M + 120, y + 9), fill=YELLOW)
+        y += 46
+        room_lines = max(2, min(5, (1080 - y) // 54))
+        sum_fnt, sum_lines = fit_text(plain(item["card_summary"]), SEMI, W - 2 * M, room_lines, 42, 32)
+        draw_lines(d, (M, y), sum_lines, sum_fnt, SOFT, 1.22)
+        pulse_y = 1180
 
-    head_fnt, head_lines = fit_text(plain(item["card_headline"]), BLACK, W - 2 * M, 6, 96, 60)
-    y = draw_lines(d, (M, 265), head_lines, head_fnt, WHITE, 1.08)
-
-    y += 26
-    d.rectangle((M, y, M + 120, y + 9), fill=YELLOW)
-    y += 46
-
-    room_lines = max(2, min(5, (1080 - y) // 54))
-    sum_fnt, sum_lines = fit_text(plain(item["card_summary"]), SEMI, W - 2 * M, room_lines, 42, 32)
-    draw_lines(d, (M, y), sum_lines, sum_fnt, SOFT, 1.22)
-
-    draw_pulse(img, pulse_points(0, W, 1180, 60), RED, 5, alpha=170)
+    draw_pulse(img, pulse_points(0, W, pulse_y, 40 if photo else 55), RED, 5, alpha=170)
 
     d = ImageDraw.Draw(img)
     foot = font(SEMI, 32)
@@ -310,22 +462,66 @@ def make_reel(item, date_label, out_path, check_path=None):
     W, H = 1080, 1920
     M = 80
     TW = BUTTONS[0] - M  # text column ends where the button column starts
-    base = gradient(W, H)
-    bd = ImageDraw.Draw(base)
-    logo(bd, M, SAFE_TOP + 20, 40)
-    df = font(SEMI, 30)
-    date_text = date_label.upper()
-    bd.text((W - SAFE_SIDE - 15 - df.getlength(date_text), SAFE_TOP + 30), date_text, font=df, fill=MUTED)
+    photo, credit = load_photo(item)
+
+    def chrome(with_credit=False, on_photo=False):
+        layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        cd = ImageDraw.Draw(layer)
+        logo(cd, M, SAFE_TOP + 20, 40)
+        df = font(SEMI, 30)
+        date_text = date_label.upper()
+        cd.text((W - SAFE_SIDE - 15 - df.getlength(date_text), SAFE_TOP + 30), date_text, font=df,
+                fill=WHITE if on_photo else MUTED)
+        if with_credit and credit:
+            photo_credit(cd, credit, (M, SAFE_TOP + 92), 24)
+        return layer
+
+    base = gradient(W, H).convert("RGBA")
+    base.alpha_composite(chrome())
+    base = base.convert("RGB")
 
     content_y = SAFE_TOP + 140
     room = SAFE_BOTTOM - content_y
+    photo_y = 800  # with a photo, the hook sits lower so the face stays visible
+    headline = plain(item.get("reel_headline") or item["card_headline"])
 
     # Card 1: the hook. Short enough to read in a glance.
     def s1(d):
         tag(d, M, 0, "BALITA", 36)
-        headline = plain(item.get("reel_headline") or item["card_headline"])
+        if item.get("icon"):
+            draw_icon(d, item["icon"], M + TW - 64, 30, 64)
         fnt, lines = fit_text(headline, BLACK, TW, 4, 120, 64, max_height=room - 120, spacing=1.06)
         draw_lines(d, (M, 110), lines, fnt, WHITE, 1.06)
+
+    def s1_photo(d):
+        tag(d, M, 0, "BALITA", 36)
+        fnt, lines = fit_text(headline, BLACK, TW, 4, 104, 60, max_height=SAFE_BOTTOM - photo_y - 90, spacing=1.06)
+        draw_lines(d, (M, 90), lines, fnt, WHITE, 1.06)
+
+    # Backgrounds: with a photo, card 1 slowly zooms into it and card 2 shows it
+    # blurred and darkened; otherwise every card uses the plain branded background.
+    if photo:
+        big = cover(photo, int(W * 1.08), int(H * 1.08), 0.18)
+        shade = vertical_fade(W, H, [(0, (0, 0, 0, 170)), (420, (0, 0, 0, 20)), (650, NAVY_TOP + (40,)),
+                                     (1150, NAVY_TOP + (235,)), (H, NAVY_TOP + (245,))])
+        top_chrome = chrome(with_credit=True, on_photo=True)
+        blurred = cover(photo, W, H, 0.18).filter(ImageFilter.GaussianBlur(28)).convert("RGBA")
+        blurred.alpha_composite(Image.new("RGBA", (W, H), NAVY_TOP + (215,)))
+        blurred.alpha_composite(chrome())
+        blurred = blurred.convert("RGB")
+
+    def background(idx, local, dur):
+        if photo and idx == 0:
+            z = 1.08 - 0.06 * min(local / dur, 1.0)  # gentle zoom-in
+            cw, ch = int(W * 1.08 / z), int(H * 1.08 / z)
+            x0, y0 = (big.width - cw) // 2, int((big.height - ch) * 0.3)
+            frame = big.crop((x0, y0, x0 + cw, y0 + ch)).resize((W, H), Image.BILINEAR).convert("RGBA")
+            frame.alpha_composite(shade)
+            frame.alpha_composite(top_chrome)
+            return frame.convert("RGB")
+        if photo and idx == 1:
+            return blurred.copy()
+        return base.copy()
 
     # Card 2: context. Each point gets a small label such as "AYON SA PCG".
     def s2(d):
@@ -361,7 +557,8 @@ def make_reel(item, date_label, out_path, check_path=None):
         d.text((M, y), "Follow", font=big, fill=WHITE)
         d.text((M, y + line_height(big, 1.02)), "Pinoy Pulse PH", font=big, fill=YELLOW)
 
-    slides = [(text_layer(W, room, s1), 3.0), (text_layer(W, room, s2), 5.5), (text_layer(W, room, s3), 3.0)]
+    first = text_layer(W, SAFE_BOTTOM - photo_y, s1_photo) if photo else text_layer(W, room, s1)
+    slides = [(first, 3.5 if photo else 3.0), (text_layer(W, room, s2), 5.5), (text_layer(W, room, s3), 3.0)]
     total = sum(dur for _, dur in slides)
     frames = int(total * FPS)
     pts = pulse_points(0, W, SAFE_BOTTOM + 60, 55)
@@ -392,7 +589,6 @@ def make_reel(item, date_label, out_path, check_path=None):
     try:
         for f in range(frames):
             t = f / FPS
-            frame = base.copy()
             # heartbeat sweeps across once per slide
             elapsed, idx = 0.0, 0
             for idx, (_, dur) in enumerate(slides):
@@ -401,13 +597,15 @@ def make_reel(item, date_label, out_path, check_path=None):
                 elapsed += dur
             layer, dur = slides[idx]
             local = t - elapsed
+            frame = background(idx, local, dur)
             draw_pulse(frame, pts, RED, 6, progress=min(local / dur * 1.15, 1.0), alpha=210, head=True)
 
             appear = ease_out(local / 0.55)
             fade_out = 1.0 if idx == len(slides) - 1 else min(1.0, (dur - local) / 0.3)
             alpha = min(appear, fade_out)
             offset = int((1 - appear) * 70)
-            frame.paste(with_alpha(layer, alpha), (0, content_y + offset), with_alpha(layer, alpha))
+            top = photo_y if (photo and idx == 0) else content_y
+            frame.paste(with_alpha(layer, alpha), (0, top + offset), with_alpha(layer, alpha))
 
             if f in check_at:
                 captured[check_at[f]] = frame.copy()
