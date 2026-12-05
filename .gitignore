@@ -1,0 +1,8 @@
+# secrets and local-only files: never commit
+config.json
+*.tmp
+log.txt
+media/
+dry_run/
+batches/
+__pycache__/
