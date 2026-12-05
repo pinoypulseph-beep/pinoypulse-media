@@ -1,0 +1,54 @@
+{
+  "date_label": "Dec 6, 2026",
+  "items": [
+    {
+      "id": "01",
+      "source": "Philstar",
+      "title": "China blasts water cannon at PCG vessel off Ilocos Norte",
+      "link": "https://www.philstar.com/headlines/2026/12/06/2574947/china-blasts-water-cannon-pcg-vessel-ilocos-norte",
+      "reel_headline": "Barko ng PCG, tinamaan ng water cannon ng China Coast Guard",
+      "card_headline": "Barko ng PCG, tinamaan ng water cannon ng China Coast Guard",
+      "card_summary": "Ayon sa PCG, nangyari ito mahigit 100 nautical miles mula Ilocos Norte habang hinahamon ng BRP Teresa Magbanua ang isang Chinese research ship sa EEZ ng PH.",
+      "reel_points": [
+        {"label": "Ayon sa PCG", "text": "Binomba ng CCG-4304 ang BRP Teresa Magbanua, mahigit 100 nautical miles mula Ilocos Norte."},
+        {"label": "Bakit nandoon", "text": "Hinahamon ng PCG ang isang Chinese research ship na walang pahintulot mag-research sa EEZ ng PH."}
+      ],
+      "caption": "Ayon sa PCG, binomba ng water cannon ng China Coast Guard vessel CCG-4304 ang BRP Teresa Magbanua nitong Sabado, mahigit 100 nautical miles northwest ng Ilocos Norte.",
+      "article": "🚢 Barko ng PCG, tinamaan ng water cannon ng China Coast Guard\n\nBinomba ng water cannon ng China Coast Guard vessel CCG-4304 ang BRP Teresa Magbanua, ang flagship ng Philippine Coast Guard, nitong Sabado, ayon kay PCG spokesperson Rear Adm. Jay Tarriela.\n\nNangyari ito mahigit 100 nautical miles northwest ng Ilocos Norte, habang papalapit ang BRP Teresa Magbanua para i-challenge ang Chinese research vessel na Tan Suo Er Hao.\n\nAyon sa PCG, mahigit isang linggo nang nagsasagawa ng marine scientific research ang Chinese vessel sa loob ng Exclusive Economic Zone (EEZ) ng Pilipinas, malapit sa Burgos, Ilocos Norte. Pumasok umano ito sa EEZ noong Nob. 26, at kinumpirma ng DFA na wala itong pahintulot mula sa Pilipinas.\n\nSabi ng PCG, mananatili ang BRP Teresa Magbanua sa lugar para bantayan at idokumento ang aktibidad ng Chinese vessel.",
+      "icon": "ship"
+    },
+    {
+      "id": "02",
+      "source": "GMA News",
+      "title": "Palace to Sara Duterte: Disprove unexplained wealth allegations with evidence, not words",
+      "link": "https://www.gmanetwork.com/news/topstories/nation/1011772/palace-to-sara-duterte-disprove-unexplained-wealth-allegations-with-evidence-not-words/story/",
+      "reel_headline": "Palasyo kay VP Sara: Ebidensya, hindi salita",
+      "card_headline": "Palasyo kay VP Sara: Ebidensya, hindi salita",
+      "card_summary": "Hinamon ng Malacañang ang Bise Presidente na sagutin ang mga alegasyon ng unexplained wealth sa impeachment trial gamit ang ebidensya.",
+      "reel_points": [
+        {"label": "Ayon sa Malacañang", "text": "Dapat patunayan ni VP Sara gamit ang ebidensya na mali ang mga alegasyon ng unexplained wealth."},
+        {"label": "Konteksto", "text": "Bahagi ito ng impeachment trial ng Bise Presidente sa Senado."}
+      ],
+      "caption": "Hinamon ng Malacañang si Vice President Sara Duterte na sagutin ang mga alegasyon ng unexplained wealth sa kanyang impeachment trial gamit ang ebidensya, hindi lang salita.",
+      "article": "⚖️ Palasyo kay VP Sara: Ebidensya, hindi salita\n\n(3-5 short Taglish paragraphs, 120-200 words, facts from the article only, with attribution.)",
+      "photo": {"file": "photos/sara-duterte.jpg", "credit": "Photo: Office of the Vice President of the Philippines / Wikimedia Commons, Public domain"}
+    },
+    {
+      "id": "03",
+      "source": "SunStar",
+      "title": "Apriel Smith crowned Miss Charm 2026",
+      "link": "https://www.sunstar.com.ph/cebu/apriel-smith-crowned-miss-charm-2026",
+      "reel_headline": "Apriel Smith, unang Pinay na Miss Charm!",
+      "card_headline": "Apriel Smith, unang Pinay na Miss Charm!",
+      "card_summary": "Kinoronahan ang Cebuana beauty queen bilang Miss Charm 2026 sa Vietnam. Nag-uwi rin siya ng Best Smile award.",
+      "reel_points": [
+        {"label": "Ang nangyari", "text": "Kinoronahan ang Cebuana beauty queen bilang Miss Charm 2026 sa Vietnam, at nag-uwi rin ng Best Smile award."},
+        {"label": "Bakit big deal", "text": "Siya ang kauna-unahang Pilipinang nanalo ng international title na ito."}
+      ],
+      "caption": "Congrats, Apriel Smith! 👑 Ang Cebuana beauty queen ang kauna-unahang Pilipinang nanalo ng Miss Charm 2026 sa Vietnam.",
+      "article": "👑 Apriel Smith, unang Pinay na Miss Charm!\n\n(3-5 short Taglish paragraphs...)",
+      "icon": "crown",
+      "link_post": true
+    }
+  ]
+}
