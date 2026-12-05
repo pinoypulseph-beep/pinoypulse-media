@@ -228,7 +228,8 @@ def graph(method, path, token, **kw):
     return j
 
 
-def publish_reel(page_id, token, mp4, description):
+def publish_reel(page_id, token, mp4, description, when=None):
+    """Upload a Reel and publish it now, or schedule it when `when` (aware datetime) is given."""
     start = graph("POST", f"{page_id}/video_reels", token, data={"upload_phase": "start"})
     vid = start["video_id"]
     size = mp4.stat().st_size
@@ -246,9 +247,14 @@ def publish_reel(page_id, token, mp4, description):
         )
     if not r.ok or not r.json().get("success"):
         raise FacebookError(f"reel upload failed: HTTP {r.status_code} {r.text[:200]}")
-    graph("POST", f"{page_id}/video_reels", token, data={
-        "video_id": vid, "upload_phase": "finish", "video_state": "PUBLISHED", "description": description,
-    })
+    finish = {"video_id": vid, "upload_phase": "finish", "description": description}
+    if when:
+        finish.update(video_state="SCHEDULED", scheduled_publish_time=str(int(when.timestamp())))
+    else:
+        finish.update(video_state="PUBLISHED")
+    graph("POST", f"{page_id}/video_reels", token, data=finish)
+    if when:
+        return vid
     # Wait (up to ~3 min) for Facebook to process and publish it.
     for _ in range(36):
         time.sleep(5)
