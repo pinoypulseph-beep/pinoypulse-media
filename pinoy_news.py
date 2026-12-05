@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """PH News Auto-Poster
 
 Collects Philippine news from publishers' public RSS feeds, picks the biggest
