@@ -1,0 +1,13 @@
+{
+  "regular_every_hours": 3,
+  "stories_per_regular_run": 3,
+  "breaking_min_outlets": 3,
+  "stories_per_breaking_run": 1,
+  "max_stories_per_day": 12,
+  "max_age_hours": 4,
+  "minutes_between_photos": 30,
+  "hashtags": "#PHNews #BalitangPinoy",
+  "claude_model": "claude-opus-5-5",
+  "claude_effort": "medium",
+  "graph_version": "v27.0"
+}
