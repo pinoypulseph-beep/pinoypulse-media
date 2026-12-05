@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """PH News Auto-Poster
 
 Collects Philippine news from publishers' public RSS feeds, picks the biggest
@@ -378,6 +378,11 @@ def pick_stories(cfg, state, items, count):
         remaining.remove(best)
         story = dict(best["items"][0])
         story["also_reported_by"] = sorted(best["sources"] - {story["source"]})
+        # Other outlets' versions of the same story: material for "different angle" posts.
+        story["others"] = [
+            {"source": o["source"], "title": o["title"], "link": o["link"]}
+            for o in best["items"][1:]
+        ]
         used_per_source[story["source"]] = used_per_source.get(story["source"], 0) + 1
         picks.append(story)
     return picks
@@ -618,10 +623,47 @@ def cmd_pick(args):
             "excerpt": s["excerpt"],
             "published_ph": s["published"].astimezone(PH_TZ).strftime("%Y-%m-%d %H:%M"),
             "also_reported_by": s["also_reported_by"],
+            "others": s.get("others", []),
         }
         for s in stories
     ]
     print(json.dumps(out, ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_page_posts(args):
+    """Show what the Page posted or scheduled recently: time (PH) and first caption line."""
+    page_id, token = page_access()
+    if not (page_id and token):
+        raise SystemExit("No Facebook Page access (FB_PAGE_ID / FB_PAGE_TOKEN).")
+    since = datetime.now(timezone.utc) - timedelta(hours=args.hours)
+    rows = []
+    for edge, text, when in (
+        ("posts", "message", "created_time"),
+        ("scheduled_posts", "message", "scheduled_publish_time"),
+        ("videos", "description", "created_time"),
+    ):
+        query = urllib.parse.urlencode({"fields": f"{text},{when}", "limit": 50, "access_token": token})
+        try:
+            data = json.loads(http_get(f"https://graph.facebook.com/v27.0/{page_id}/{edge}?{query}"))
+        except urllib.error.HTTPError as e:
+            print(f"(couldn't read {edge}: {graph_error(e)})", file=sys.stderr)
+            continue
+        for p in data.get("data", []):
+            raw = p.get(when)
+            if raw is None:
+                continue
+            t = (datetime.fromtimestamp(int(raw), timezone.utc) if str(raw).isdigit()
+                 else datetime.strptime(raw, "%Y-%m-%dT%H:%M:%S%z"))
+            if t < since and edge != "scheduled_posts":
+                continue
+            first = (p.get(text) or "").strip().splitlines()[0:1]
+            label = {"posts": "posted", "scheduled_posts": "SCHEDULED", "videos": "video/reel"}[edge]
+            rows.append((t, label, first[0][:110] if first else "(no caption)"))
+    for t, label, line in sorted(rows):
+        print(f"{t.astimezone(PH_TZ):%m-%d %H:%M} PH  {label:<10} {line}")
+    if not rows:
+        print("Nothing posted in that window.")
     return 0
 
 
@@ -767,6 +809,8 @@ def main():
     pick.add_argument("--max-age-hours", type=int, default=0, help="override max_age_hours")
     pick.add_argument("--facebook-dedupe", action="store_true",
                       help="also skip stories whose link is already in the Page's posts")
+    pp = sub.add_parser("page-posts", help="what the Page posted/scheduled recently")
+    pp.add_argument("--hours", type=int, default=24)
     mark = sub.add_parser("mark-posted", help="record stories posted elsewhere (JSON file)")
     mark.add_argument("file")
     args = parser.parse_args()
@@ -776,6 +820,7 @@ def main():
         "setup-token": cmd_setup_token,
         "pick": cmd_pick,
         "mark-posted": cmd_mark_posted,
+        "page-posts": cmd_page_posts,
     }
     try:
         code = handler[args.command](args) or 0
@@ -790,3 +835,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
