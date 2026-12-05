@@ -349,7 +349,7 @@ def make_photo(item, date_label, out_path):
     if photo:
         if credit:
             photo_credit(d, credit, (W - M, 632), 22, anchor="rs")
-        tag(d, M, 672, "BALITA")
+        tag(d, M, 672, item.get("tag") or "BALITA")
         head_fnt, head_lines = fit_text(plain(item["card_headline"]), BLACK, W - 2 * M, 3, 78, 52,
                                         max_height=280, spacing=1.06)
         y = draw_lines(d, (M, 738), head_lines, head_fnt, WHITE, 1.06)
@@ -366,7 +366,7 @@ def make_photo(item, date_label, out_path):
                 break
         pulse_y = 1228
     else:
-        tag(d, M, 175, "BALITA")
+        tag(d, M, 175, item.get("tag") or "BALITA")
         if item.get("icon"):
             draw_icon(d, item["icon"], W - M - 72, 200, 72)
         head_fnt, head_lines = fit_text(plain(item["card_headline"]), BLACK, W - 2 * M, 6, 96, 60)
@@ -487,14 +487,14 @@ def make_reel(item, date_label, out_path, check_path=None):
 
     # Card 1: the hook. Short enough to read in a glance.
     def s1(d):
-        tag(d, M, 0, "BALITA", 36)
+        tag(d, M, 0, item.get("tag") or "BALITA", 36)
         if item.get("icon"):
             draw_icon(d, item["icon"], M + TW - 64, 30, 64)
         fnt, lines = fit_text(headline, BLACK, TW, 4, 120, 64, max_height=room - 120, spacing=1.06)
         draw_lines(d, (M, 110), lines, fnt, WHITE, 1.06)
 
     def s1_photo(d):
-        tag(d, M, 0, "BALITA", 36)
+        tag(d, M, 0, item.get("tag") or "BALITA", 36)
         fnt, lines = fit_text(headline, BLACK, TW, 4, 104, 60, max_height=SAFE_BOTTOM - photo_y - 90, spacing=1.06)
         draw_lines(d, (M, 90), lines, fnt, WHITE, 1.06)
 
