@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Find a free-license photo of a person (or thing) in the news.
 
 Looks the name up on Wikidata, takes its main image (property P18) from
