@@ -11,6 +11,18 @@ Runs on GitHub Actions every hour, free, with no PC needed:
 
 Settings are in `robot.json`. The secrets live only in GitHub's encrypted secrets, never in files.
 
+## Current status (Dec 2026)
+
+**The robot is OFF on purpose.** Posts are written by Claude in the Claude app and published through Windsor after your OK. The robot waits for the Claude API identity check, which needs a physical government photo ID (residence card pending).
+
+**To switch it on later:**
+1. Do the identity check at <https://platform.claude.com> (Billing), add credits, create a key, and save it as the `ANTHROPIC_API_KEY` secret (step 2 below). Pick a model in `robot.json` (`claude-sonnet-5-5` at about 16 stories a day ≈ US$20/month, or `claude-haiku-5-5` for about US$1–3).
+2. On your PC, run `python push_robot.py`. This sends the latest "already posted" list, so the robot won't repeat stories Claude posted through Windsor.
+3. In the Claude app, go to **Scheduled** and **pause** "Pinoy Pulse PH – news check", so the two don't both post.
+4. Do the test run (step 3 below), then turn on `ROBOT_LIVE` (step 4).
+
+Facebook access (`FB_PAGE_ID`, `FB_PAGE_TOKEN`) is already set up and verified.
+
 ## One-time setup
 
 ### 1. Facebook Page access (about 15 minutes)
