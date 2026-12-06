@@ -233,6 +233,28 @@ def cover(img, w, h, anchor_y=0.2):
     return big.crop((x, y, x + w, y + h))
 
 
+def photo_band(photo, w, h):
+    """Fill a wide band with the photo. Landscape photos are cropped to fill.
+    Portrait and square ones (most headshots) are shown head-to-shoulders over a
+    blurred copy of themselves, so the face isn't cut at the forehead or the chin."""
+    if photo.width / photo.height >= 1.25:
+        return cover(photo, w, h, 0.35)
+    bg = cover(photo, w, h, 0.3).filter(ImageFilter.GaussianBlur(30))
+    bg = Image.blend(bg, Image.new("RGB", (w, h), NAVY_TOP), 0.45)
+    fg_h = int(h * 1.1)  # the bottom 10% sits under the card's fade anyway
+    fg_w = min(round(photo.width * fg_h / photo.height), int(w * 0.75))
+    fg = cover(photo, fg_w, fg_h, 0.2)
+    mask = Image.new("L", (fg_w, fg_h), 255)
+    md = ImageDraw.Draw(mask)
+    feather = 70  # soft left and right edges
+    for i in range(feather):
+        a = round(255 * i / feather)
+        md.line([(i, 0), (i, fg_h)], fill=a)
+        md.line([(fg_w - 1 - i, 0), (fg_w - 1 - i, fg_h)], fill=a)
+    bg.paste(fg, ((w - fg_w) // 2, 0), mask)
+    return bg
+
+
 def vertical_fade(w, h, stops):
     """RGBA overlay; stops = [(y, (r, g, b, a)), ...] interpolated top to bottom."""
     layer = Image.new("RGBA", (w, h))
@@ -246,8 +268,14 @@ def vertical_fade(w, h, stops):
     return layer
 
 
-def photo_credit(draw, text, xy, size=22, anchor="la"):
+def photo_credit(draw, text, xy, size=22, anchor="la", max_width=None):
+    """The photo credit, shrunk (and, if still too long, shortened) to fit max_width."""
     fnt = font(SEMI, size)
+    while max_width and fnt.getlength(text) > max_width and size > 15:
+        size -= 1
+        fnt = font(SEMI, size)
+    while max_width and fnt.getlength(text) > max_width and len(text) > 20:
+        text = text[:-2].rstrip() + "…"
     x, y = xy
     draw.text((x + 2, y + 2), text, font=fnt, fill=(0, 0, 0, 160), anchor=anchor)
     draw.text((x, y), text, font=fnt, fill=(255, 255, 255, 220), anchor=anchor)
@@ -335,7 +363,7 @@ def make_photo(item, date_label, out_path):
 
     if photo:
         PH = 660  # photo band at the top
-        img.paste(cover(photo, W, PH, 0.15), (0, 0))
+        img.paste(photo_band(photo, W, PH), (0, 0))
         fade = vertical_fade(W, PH, [(0, (0, 0, 0, 150)), (230, (0, 0, 0, 0)), (420, NAVY_TOP + (0,)),
                                      (PH, NAVY_TOP + (255,))])
         img.paste(fade, (0, 0), fade)
@@ -348,7 +376,7 @@ def make_photo(item, date_label, out_path):
 
     if photo:
         if credit:
-            photo_credit(d, credit, (W - M, 632), 22, anchor="rs")
+            photo_credit(d, credit, (W - M, 632), 22, anchor="rs", max_width=W - 2 * M)
         tag(d, M, 672, item.get("tag") or "BALITA")
         head_fnt, head_lines = fit_text(plain(item["card_headline"]), BLACK, W - 2 * M, 3, 78, 52,
                                         max_height=280, spacing=1.06)
@@ -473,7 +501,7 @@ def make_reel(item, date_label, out_path, check_path=None):
         cd.text((W - SAFE_SIDE - 15 - df.getlength(date_text), SAFE_TOP + 30), date_text, font=df,
                 fill=WHITE if on_photo else MUTED)
         if with_credit and credit:
-            photo_credit(cd, credit, (M, SAFE_TOP + 92), 24)
+            photo_credit(cd, credit, (M, SAFE_TOP + 92), 24, max_width=W - M - SAFE_SIDE)
         return layer
 
     base = gradient(W, H).convert("RGBA")
