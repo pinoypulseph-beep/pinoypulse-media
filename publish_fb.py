@@ -9,7 +9,8 @@ protected settings) or from config.json on this PC. They are never printed.
   python publish_fb.py batch batches/<name>.json [--gap-minutes 60] [--dry-run]
       Releases an APPROVED batch in its order: story 01 now, 02 after one gap,
       03 after two gaps. Each story = Reel + article photo post (+ link post if the
-      item has "link_post": true, 15 minutes after its slot).
+      item has "link_post": true, 15 minutes after its slot). Stories whose link is
+      already posted or scheduled on the Page are skipped (the next one moves up).
   python publish_fb.py reel media/<batch>/02_reel.mp4 --caption-file <txt> [--at ISO+08:00]
   python publish_fb.py status <video_id>
 """
@@ -48,14 +49,32 @@ def link_post(page_id, token, message, link, when):
     return ap.graph("POST", f"{page_id}/feed", token, data=data).get("id")
 
 
+def already_on_page():
+    """Links the Page has already posted or scheduled, so a batch approved late (or
+    approved twice) never posts a story again. Empty if Facebook can't be read."""
+    if not all(pn.page_access()):
+        return set()
+    try:
+        return pn.facebook_posted()
+    except Exception as e:  # don't block publishing, but say so
+        print(f"(couldn't check the Page for duplicates: {e.__class__.__name__}: {e})", file=sys.stderr)
+        return set()
+
+
 def run_batch(path, gap, dry):
     batch = json.loads(Path(path).read_text(encoding="utf-8"))
     media = HERE / "media" / Path(path).stem
     page_id, token = (None, None) if dry else page_access()
     start = datetime.now(timezone.utc)
     timeline, failures = [], 0
+    on_page, released = already_on_page(), 0
 
-    for i, item in enumerate(batch["items"]):
+    for item in batch["items"]:
+        if pn.normalize_url(item["link"]) in on_page:
+            timeline.append({"id": item["id"], "title": item.get("title", ""), "link": item["link"],
+                             "skipped": "this story is already posted or scheduled on the Page"})
+            continue
+        i, released = released, released + 1
         slot = start + timedelta(minutes=gap * i)
         when = None if i == 0 else slot  # story 01 goes out right away
         reel_text = f"{item['caption'].strip()}\n\n{footer(item)}"
@@ -94,6 +113,7 @@ def run_batch(path, gap, dry):
             {"link": t["link"], "title": t["title"], "source": "", "fb_post_id": str(t.get("article_post", "")),
              "time": datetime.now(timezone.utc).isoformat()}
             for t in timeline
+            if "skipped" not in t
         ]
         out.write_text(json.dumps(posted, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(timeline, ensure_ascii=False, indent=2))
