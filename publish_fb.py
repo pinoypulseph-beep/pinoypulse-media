@@ -7,8 +7,10 @@ protected settings) or from config.json on this PC. They are never printed.
   python publish_fb.py check
       Confirms the Page access can upload Reels (starts an upload, publishes nothing).
   python publish_fb.py batch batches/<name>.json [--gap-minutes 60] [--dry-run]
-      Releases an APPROVED batch in its order: story 01 now, 02 after one gap,
-      03 after two gaps. Each story = Reel + article photo post. Stories whose link
+                                                 [--start ISO+08:00] [--skip 02 ...]
+      Releases an APPROVED batch in its order: story 01 now (or at --start), the next
+      after one gap, and so on. --skip leaves out stories the owner dropped. Each
+      story = Reel + article photo post. Stories whose link
       is already posted or scheduled on the Page are skipped (the next one moves up).
       Link posts are off: Facebook shows them to almost no one. --link-posts turns
       them back on for items with "link_post": true (15 minutes after their slot).
@@ -86,15 +88,20 @@ def already_on_page():
     return links, lines
 
 
-def run_batch(path, gap, dry, with_link_posts=False):
-    batch = json.loads(Path(path).read_text(encoding="utf-8"))
+def run_batch(path, gap, dry, with_link_posts=False, start=None, skip=()):
+    batch = json.loads(Path(path).read_text(encoding="utf-8-sig"))  # -sig: tolerate a Windows BOM
     media = HERE / "media" / Path(path).stem
     page_id, token = (None, None) if dry else page_access()
-    start = datetime.now(timezone.utc)
+    first_now = start is None  # without --start, story 01 goes out right away
+    start = start or datetime.now(timezone.utc)
     timeline, failures = [], 0
     (on_page_links, on_page_lines), released = already_on_page(), 0
 
     for item in batch["items"]:
+        if item["id"] in skip:
+            timeline.append({"id": item["id"], "title": item.get("title", ""), "link": item["link"],
+                             "skipped": "dropped by the owner"})
+            continue
         hooks = {first_line(item.get("article", "")), first_line(item.get("caption", ""))} - {""}
         if pn.normalize_url(item["link"]) in on_page_links or hooks & on_page_lines:
             timeline.append({"id": item["id"], "title": item.get("title", ""), "link": item["link"],
@@ -102,7 +109,7 @@ def run_batch(path, gap, dry, with_link_posts=False):
             continue
         i, released = released, released + 1
         slot = start + timedelta(minutes=gap * i)
-        when = None if i == 0 else slot  # story 01 goes out right away
+        when = None if (i == 0 and first_now) else slot
         reel_text = f"{item['caption'].strip()}\n\n{footer(item)}"
         article_text = f"{item.get('article', item['caption']).strip()}\n\n{footer(item)}"
         reel, photo = media / f"{item['id']}_reel.mp4", media / f"{item['id']}_photo.jpg"
@@ -235,6 +242,9 @@ def main():
     b.add_argument("--gap-minutes", type=int, default=60)
     b.add_argument("--dry-run", action="store_true")
     b.add_argument("--link-posts", action="store_true", help="also post the items' link posts (off by default)")
+    b.add_argument("--start", help="schedule the first story at this ISO time with offset, "
+                                   "e.g. 2026-12-06T20:30:00+08:00 (omit = first story now)")
+    b.add_argument("--skip", nargs="+", default=[], metavar="ID", help="item ids the owner dropped, e.g. 02")
     r = sub.add_parser("reel")
     r.add_argument("mp4")
     r.add_argument("--caption-file", required=True)
@@ -252,7 +262,14 @@ def main():
     args = p.parse_args()
 
     if args.cmd == "batch":
-        return run_batch(args.batch, args.gap_minutes, args.dry_run, args.link_posts)
+        start = None
+        if args.start:
+            start = datetime.fromisoformat(args.start)
+            if start.tzinfo is None:
+                raise SystemExit("--start needs a timezone offset, e.g. +08:00")
+            if start < datetime.now(timezone.utc) + timedelta(minutes=10):
+                raise SystemExit("--start must be at least 10 minutes ahead (Facebook's minimum for scheduling).")
+        return run_batch(args.batch, args.gap_minutes, args.dry_run, args.link_posts, start, set(args.skip))
     page_id, token = page_access()
     try:
         if args.cmd == "check":
