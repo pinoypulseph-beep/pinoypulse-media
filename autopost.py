@@ -216,6 +216,8 @@ def graph(method, path, token, **kw):
     data["access_token"] = token
     if method == "GET":
         r = requests.get(url, params=data, timeout=60)
+    elif method == "DELETE":
+        r = requests.delete(url, params=data, timeout=60)
     else:
         r = requests.post(url, data=data, timeout=300, **kw)
     try:
