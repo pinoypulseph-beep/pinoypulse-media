@@ -781,17 +781,13 @@ The App Secret is not saved. The Page token is saved to config.json.
     print("  https://github.com/pinoypulseph-beep/pinoypulse-media/settings/secrets/actions/new")
     print(f"  FB_PAGE_ID     = {page['id']}")
     try:
-        import tkinter
+        import subprocess
 
-        root = tkinter.Tk()
-        root.withdraw()
-        root.clipboard_clear()
-        root.clipboard_append(page["access_token"])
-        root.update()
-        root.destroy()
+        # clip.exe keeps the text on the clipboard after this script ends (tkinter doesn't).
+        subprocess.run(["clip"], input=page["access_token"].encode("ascii"), check=True)
         print("  FB_PAGE_TOKEN  = (already copied to your clipboard: just paste it into the Secret box)")
     except Exception:
-        print("  FB_PAGE_TOKEN  = the page_access_token value in config.json")
+        print("  FB_PAGE_TOKEN  = run: python copy_page_token.py")
     return 0
 
 
