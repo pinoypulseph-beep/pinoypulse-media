@@ -657,9 +657,16 @@ def cmd_page_posts(args):
                  else datetime.strptime(raw, "%Y-%m-%dT%H:%M:%S%z"))
             if t < since and edge != "scheduled_posts":
                 continue
-            first = (p.get(text) or "").strip().splitlines()[0:1]
+            caption = p.get(text) or ""
+            # Posts no longer carry the article link, so show enough of the text (and
+            # the outlet) to recognise the story.
+            body = re.sub(r"\s+", " ", caption.split("📰 Source:")[0]).strip()
+            src = re.search(r"📰 Source: ([^\n]+)", caption)
+            line = (body[:170] + ("…" if len(body) > 170 else "")) if body else "(no caption)"
+            if src:
+                line += f"  [{src.group(1).strip()}]"
             label = {"posts": "posted", "scheduled_posts": "SCHEDULED", "videos": "video/reel"}[edge]
-            rows.append((t, label, first[0][:110] if first else "(no caption)"))
+            rows.append((t, label, line))
     for t, label, line in sorted(rows):
         print(f"{t.astimezone(PH_TZ):%m-%d %H:%M} PH  {label:<10} {line}")
     if not rows:
