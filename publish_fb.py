@@ -8,9 +8,10 @@ protected settings) or from config.json on this PC. They are never printed.
       Confirms the Page access can upload Reels (starts an upload, publishes nothing).
   python publish_fb.py batch batches/<name>.json [--gap-minutes 60] [--dry-run]
       Releases an APPROVED batch in its order: story 01 now, 02 after one gap,
-      03 after two gaps. Each story = Reel + article photo post (+ link post if the
-      item has "link_post": true, 15 minutes after its slot). Stories whose link is
-      already posted or scheduled on the Page are skipped (the next one moves up).
+      03 after two gaps. Each story = Reel + article photo post. Stories whose link
+      is already posted or scheduled on the Page are skipped (the next one moves up).
+      Link posts are off: Facebook shows them to almost no one. --link-posts turns
+      them back on for items with "link_post": true (15 minutes after their slot).
   python publish_fb.py reel media/<batch>/02_reel.mp4 --caption-file <txt> [--at ISO+08:00]
   python publish_fb.py status <video_id>
 """
@@ -61,7 +62,7 @@ def already_on_page():
         return set()
 
 
-def run_batch(path, gap, dry):
+def run_batch(path, gap, dry, with_link_posts=False):
     batch = json.loads(Path(path).read_text(encoding="utf-8"))
     media = HERE / "media" / Path(path).stem
     page_id, token = (None, None) if dry else page_access()
@@ -95,7 +96,9 @@ def run_batch(path, gap, dry):
             except (ap.FacebookError, OSError) as e:
                 failures += 1
                 entry[kind] = f"FAILED: {e}"
-        if item.get("link_post"):
+        if item.get("link_post") and not with_link_posts:
+            entry["link_post"] = "skipped (link posts are off: Facebook gives them almost no reach)"
+        elif item.get("link_post"):
             lp_when = slot + timedelta(minutes=15)
             if dry:
                 entry["link_post"] = f"(dry run) {lp_when.astimezone(pn.PH_TZ):%H:%M} PH"
@@ -130,6 +133,7 @@ def main():
     b.add_argument("batch")
     b.add_argument("--gap-minutes", type=int, default=60)
     b.add_argument("--dry-run", action="store_true")
+    b.add_argument("--link-posts", action="store_true", help="also post the items' link posts (off by default)")
     r = sub.add_parser("reel")
     r.add_argument("mp4")
     r.add_argument("--caption-file", required=True)
@@ -139,7 +143,7 @@ def main():
     args = p.parse_args()
 
     if args.cmd == "batch":
-        return run_batch(args.batch, args.gap_minutes, args.dry_run)
+        return run_batch(args.batch, args.gap_minutes, args.dry_run, args.link_posts)
     page_id, token = page_access()
     try:
         if args.cmd == "check":
